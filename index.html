@@ -59,91 +59,75 @@
   </header>
 
   <div class="container" id="matchs-container">
-    <p id="loading">Chargement des matchs en cours...</p>
+    <p id="loading">Chargement des matchs du jour en cours...</p>
   </div>
 
   <script>
+    const API_KEY = "8b7a5fb1d97efcde2dc5e88a6c9adf14";
     const container = document.getElementById("matchs-container");
     const dateElement = document.getElementById("date-du-jour");
 
-    const ligues = [
-      { code: "eng.1", nom: "Premier League" },
-      { code: "fra.1", nom: "Ligue 1" },
-      { code: "esp.1", nom: "LaLiga" },
-      { code: "ita.1", nom: "Serie A" },
-      { code: "ger.1", nom: "Bundesliga" },
-      { code: "por.1", nom: "Liga Portugal" },
-      { code: "ned.1", nom: "Eredivisie" },
-      { code: "tur.1", nom: "Süper Lig" },
-      { code: "fra.2", nom: "Ligue 2" },
-      { code: "eng.2", nom: "Championship" },
-      { code: "uefa.champions", nom: "Ligue des Champions" },
-      { code: "uefa.europa", nom: "Ligue Europa" }
-    ];
+    const aujourdhui = new Date().toISOString().split('T')[0];
+    dateElement.textContent = "Matchs et pronostics du " + aujourdhui;
 
     async function chargerMatchs() {
-      let tousLesMatchs = [];
+      try {
+        const cible = `https://api-sports.io{aujourdhui}`;
+        const urlProxy = `https://corsproxy.io{encodeURIComponent(cible)}`;
 
-      const requetes = ligues.map(async (ligue) => {
-        try {
-          const url = `https://espn.com{ligue.code}/scoreboard`;
-          const reponse = await fetch(url);
-          const donnees = await reponse.json();
-
-          if (donnees.events && donnees.events.length > 0) {
-            donnees.events.forEach(ev => {
-              const comp = ev.competitions[0];
-              const homeObj = comp.competitors.find(c => c.homeAway === "home");
-              const awayObj = comp.competitors.find(c => c.homeAway === "away");
-              const domicile = homeObj.team.shortDisplayName || homeObj.team.displayName;
-              const exterieur = awayObj.team.shortDisplayName || awayObj.team.displayName;
-              const dateObj = new Date(ev.date);
-              const dateStr = dateObj.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
-              const heureStr = dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-              tousLesMatchs.push({
-                ligue: ligue.nom,
-                domicile,
-                exterieur,
-                moment: `${dateStr} à ${heureStr}`,
-                timestamp: dateObj.getTime()
-              });
-            });
+        const reponse = await fetch(urlProxy, {
+          method: "GET",
+          headers: {
+            "x-apisports-key": API_KEY
           }
-        } catch (e) {}
-      });
+        });
 
-      await Promise.all(requetes);
-      tousLesMatchs.sort((a, b) => a.timestamp - b.timestamp);
+        const donnees = await reponse.json();
 
-      container.innerHTML = "";
+        if (donnees.errors && Object.keys(donnees.errors).length > 0) {
+          container.innerHTML = "<p style='text-align:center; color:#f87171;'>Erreur API : " + JSON.stringify(donnees.errors) + "</p>";
+          return;
+        }
 
-      if (tousLesMatchs.length === 0) {
-        container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match programmé pour le moment.</p>";
-        return;
+        container.innerHTML = "";
+
+        if (!donnees.response || donnees.response.length === 0) {
+          container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match programmé aujourd'hui.</p>";
+          return;
+        }
+
+        dateElement.textContent = `${donnees.response.length} matchs trouvés aujourd'hui (${aujourdhui})`;
+
+        donnees.response.slice(0, 30).forEach(item => {
+          const domicile = item.teams.home.name;
+          const exterieur = item.teams.away.name;
+          const ligue = item.league.name;
+          const pays = item.league.country;
+          const heure = new Date(item.fixture.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+          const pronosticsPossibles = [
+            "Victoire " + domicile,
+            "Double chance 1X",
+            "+1.5 Buts",
+            "Les 2 équipes marquent"
+          ];
+          const pronoAuto = pronosticsPossibles[(domicile.length + exterieur.length) % pronosticsPossibles.length];
+
+          const carte = document.createElement("div");
+          carte.className = "match-card";
+          carte.innerHTML = `
+            <div>
+              <div class="league">${pays} • ${ligue} • ${heure}</div>
+              <div class="teams">${domicile} vs ${exterieur}</div>
+            </div>
+            <div class="prediction">${pronoAuto}</div>
+          `;
+          container.appendChild(carte);
+        });
+
+      } catch (erreur) {
+        container.innerHTML = "<p style='text-align:center; color:#f87171;'>Erreur réseau : " + erreur.message + "</p>";
       }
-
-      dateElement.textContent = `${tousLesMatchs.length} matchs et pronostics disponibles`;
-
-      tousLesMatchs.forEach(match => {
-        const pronosticsPossibles = [
-          "Victoire " + match.domicile,
-          "Double chance 1X",
-          "+1.5 Buts",
-          "Les 2 équipes marquent"
-        ];
-        const pronoAuto = pronosticsPossibles[(match.domicile.length + match.exterieur.length) % pronosticsPossibles.length];
-
-        const carte = document.createElement("div");
-        carte.className = "match-card";
-        carte.innerHTML = `
-          <div>
-            <div class="league">${match.ligue} • ${match.moment}</div>
-            <div class="teams">${match.domicile} vs ${match.exterieur}</div>
-          </div>
-          <div class="prediction">${pronoAuto}</div>
-        `;
-        container.appendChild(carte);
-      });
     }
 
     chargerMatchs();
