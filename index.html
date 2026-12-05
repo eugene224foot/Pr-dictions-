@@ -59,21 +59,12 @@
   </header>
 
   <div class="container" id="matchs-container">
-    <p id="loading">Chargement des matchs du jour en cours...</p>
+    <p id="loading">Chargement des matchs en cours...</p>
   </div>
 
   <script>
     const container = document.getElementById("matchs-container");
     const dateElement = document.getElementById("date-du-jour");
-
-    const maintenant = new Date();
-    const annee = maintenant.getFullYear();
-    const mois = String(maintenant.getMonth() + 1).padStart(2, '0');
-    const jour = String(maintenant.getDate()).padStart(2, '0');
-
-    const dateAffichage = `${jour}/${mois}/${annee}`;
-    const dateApi = `${annee}${mois}${jour}`;
-    dateElement.textContent = "Matchs et pronostics du " + dateAffichage;
 
     const ligues = [
       { code: "eng.1", nom: "Premier League" },
@@ -95,7 +86,7 @@
 
       const requetes = ligues.map(async (ligue) => {
         try {
-          const url = `https://espn.com{ligue.code}/scoreboard?dates=${dateApi}`;
+          const url = `https://espn.com{ligue.code}/scoreboard`;
           const reponse = await fetch(url);
           const donnees = await reponse.json();
 
@@ -106,8 +97,16 @@
               const awayObj = comp.competitors.find(c => c.homeAway === "away");
               const domicile = homeObj.team.shortDisplayName || homeObj.team.displayName;
               const exterieur = awayObj.team.shortDisplayName || awayObj.team.displayName;
-              const heure = new Date(ev.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-              tousLesMatchs.push({ ligue: ligue.nom, domicile, exterieur, heure, timestamp: new Date(ev.date).getTime() });
+              const dateObj = new Date(ev.date);
+              const dateStr = dateObj.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+              const heureStr = dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+              tousLesMatchs.push({
+                ligue: ligue.nom,
+                domicile,
+                exterieur,
+                moment: `${dateStr} à ${heureStr}`,
+                timestamp: dateObj.getTime()
+              });
             });
           }
         } catch (e) {}
@@ -119,9 +118,11 @@
       container.innerHTML = "";
 
       if (tousLesMatchs.length === 0) {
-        container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match programmé aujourd'hui.</p>";
+        container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match programmé pour le moment.</p>";
         return;
       }
+
+      dateElement.textContent = `${tousLesMatchs.length} matchs et pronostics disponibles`;
 
       tousLesMatchs.forEach(match => {
         const pronosticsPossibles = [
@@ -136,7 +137,7 @@
         carte.className = "match-card";
         carte.innerHTML = `
           <div>
-            <div class="league">${match.ligue} • ${match.heure}</div>
+            <div class="league">${match.ligue} • ${match.moment}</div>
             <div class="teams">${match.domicile} vs ${match.exterieur}</div>
           </div>
           <div class="prediction">${pronoAuto}</div>
