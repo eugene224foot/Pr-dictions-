@@ -34,6 +34,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
     }
     .teams { font-size: 16px; font-weight: bold; }
     .league { font-size: 12px; color: #94a3b8; margin-bottom: 5px; }
@@ -43,8 +44,9 @@
       padding: 6px 12px;
       border-radius: 6px;
       font-weight: bold;
-      font-size: 14px;
+      font-size: 13px;
       text-align: center;
+      white-space: nowrap;
     }
     #loading { text-align: center; color: #94a3b8; margin-top: 40px; }
   </style>
@@ -61,8 +63,6 @@
   </div>
 
   <script>
-    const API_KEY = "8b7a5fb1d97efcde2dc5e88a6c9adf14";
-
     const container = document.getElementById("matchs-container");
     const dateElement = document.getElementById("date-du-jour");
 
@@ -71,28 +71,28 @@
 
     async function chargerMatchs() {
       try {
-        const reponse = await fetch(`https://api-sports.io{aujourdhui}`, {
-          method: "GET",
-          headers: {
-            "x-apisports-key": API_KEY
-          }
-        });
-
+        const reponse = await fetch(`https://thesportsdb.com{aujourdhui}&s=Soccer`);
         const donnees = await reponse.json();
+
         container.innerHTML = "";
 
-        if (!donnees.response || donnees.response.length === 0) {
+        if (!donnees.events || donnees.events.length === 0) {
           container.innerHTML = "<p style='text-align:center;'>Aucun match programmé aujourd'hui.</p>";
           return;
         }
 
-        donnees.response.slice(0, 20).forEach(item => {
-          const domicile = item.teams.home.name;
-          const exterieur = item.teams.away.name;
-          const ligue = item.league.name;
-          const heure = new Date(item.fixture.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        donnees.events.slice(0, 25).forEach(match => {
+          const domicile = match.strHomeTeam;
+          const exterieur = match.strAwayTeam;
+          const ligue = match.strLeague;
+          const heure = match.strTime ? match.strTime.slice(0, 5) : "Heure à venir";
 
-          const pronosticsPossibles = ["Victoire " + domicile, "Double chance 1X", "+1.5 Buts", "Les 2 équipes marquent"];
+          const pronosticsPossibles = [
+            "Victoire " + domicile,
+            "Double chance 1X",
+            "+1.5 Buts",
+            "Les 2 équipes marquent"
+          ];
           const pronoAuto = pronosticsPossibles[(domicile.length + exterieur.length) % pronosticsPossibles.length];
 
           const carte = document.createElement("div");
@@ -108,7 +108,7 @@
         });
 
       } catch (erreur) {
-        container.innerHTML = "<p style='text-align:center; color:#f87171;'>Erreur de chargement des matchs.</p>";
+        container.innerHTML = "<p style='text-align:center; color:#f87171;'>Erreur : " + erreur.message + "</p>";
       }
     }
 
