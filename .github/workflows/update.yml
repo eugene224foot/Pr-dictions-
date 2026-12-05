@@ -1,1 +1,60 @@
+name: Mise a jour automatique des matchs
 
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-matches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telecharger les matchs
+        run: |
+          cat << 'EOF' > fetch.py
+          import urllib.request, json, datetime
+
+          date_api = datetime.datetime.utcnow().strftime("%Y%m%d")
+          ligues = [
+              ("eng.1", "Premier League"), ("fra.1", "Ligue 1"), ("esp.1", "LaLiga"),
+              ("ita.1", "Serie A"), ("ger.1", "Bundesliga"), ("por.1", "Liga Portugal"),
+              ("ned.1", "Eredivisie"), ("tur.1", "Super Lig"), ("fra.2", "Ligue 2"),
+              ("eng.2", "Championship"), ("uefa.champions", "Ligue des Champions"),
+              ("uefa.europa", "Ligue Europa")
+          ]
+          matchs = []
+          for code, nom in ligues:
+              try:
+                  url = f"https://espn.com{code}/scoreboard?dates={date_api}"
+                  req = urllib.request.urlopen(url, timeout=10)
+                  data = json.loads(req.read().decode("utf-8"))
+                  for ev in data.get("events", []):
+                      comp = ev["competitions"][0]
+                      home = next(c for c in comp["competitors"] if c["homeAway"] == "home")
+                      away = next(c for c in comp["competitors"] if c["homeAway"] == "away")
+                      h_name = home["team"].get("shortDisplayName", home["team"]["displayName"])
+                      a_name = away["team"].get("shortDisplayName", away["team"]["displayName"])
+                      statut = ev["status"]["type"]["shortDetail"]
+                      h_score = home.get("score", "0")
+                      a_score = away.get("score", "0")
+                      score = f"{h_score} - {a_score} ({statut})" if ev["status"]["type"]["state"] != "pre" else statut
+                      matchs.append({"ligue": nom, "domicile": h_name, "exterieur": a_name, "score": score, "date": ev["date"]})
+              except Exception:
+                  pass
+          matchs.sort(key=lambda x: x["date"])
+          with open("matchs.json", "w", encoding="utf-8") as f:
+              json.dump({"updated": datetime.datetime.utcnow().strftime("%d/%m/%Y %H:%M UTC"), "matchs": matchs}, f, ensure_ascii=False, indent=2)
+          EOF
+          python3 fetch.py
+          rm fetch.py
+      - name: Sauvegarder matchs.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add matchs.json
+          git commit -m "Mise a jour automatique des matchs" || exit 0
+          git push
