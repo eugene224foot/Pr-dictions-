@@ -1,9 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Prédictions Foot - Pronostics du Jour</title>
+  <title>Prédictions Foot – Pronostics du Jour</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -18,87 +19,111 @@
       text-align: center;
       border-bottom: 3px solid #22c55e;
     }
-    header h1 {
-      margin: 0;
-      font-size: 24px;
-      color: #22c55e;
-    }
-    header p 
-      margin: 5px 0 0;
-      font-size: 14px;
-      color: #94a3b8;
-    }
+    header h1 { margin: 0; font-size: 24px; }
+    header p { margin: 5px 0 0; color: #94a3b8; }
     .container {
-      max-width: 600px;
+      max-width: 800px;
       margin: 20px auto;
       padding: 0 15px;
     }
-    .card {
+    .match-card {
       background-color: #1e293b;
       border-radius: 10px;
       padding: 15px;
       margin-bottom: 15px;
       border-left: 4px solid #22c55e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .league {
-      font-size: 12px;
-      color: #94a3b8;
-      text-transform: uppercase;
-      margin-bottom: 5px;
-    }
-    .match {
-      font-size: 18px;
-      font-weight: bold;
-      margin-bottom: 10px;
-    }
+    .teams { font-size: 16px; font-weight: bold; }
+    .league { font-size: 12px; color: #94a3b8; margin-bottom: 5px; }
     .prediction {
       background-color: #22c55e;
       color: #0f172a;
-      display: inline-block;
       padding: 6px 12px;
-      border-radius: 5px;
+      border-radius: 6px;
       font-weight: bold;
       font-size: 14px;
-    }
-    footer {
       text-align: center;
-      padding: 20px;
-      font-size: 12px;
-      color: #64748b;
     }
+    #loading { text-align: center; color: #94a3b8; margin-top: 40px; }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>⚽ PRÉDICTIONS PRO</h1>
-    <p>Les meilleurs pronostics football du jour</p>
+    <h1>⚽ Prédictions Foot</h1>
+    <p id="date-du-jour">Pronostics automatiques du jour</p>
   </header>
 
-  <div class="container">
-    <div class="card">
-      <div class="league">Ligue des Champions • 20h00</div>
-      <div class="match">Real Madrid vs Manchester City</div>
-      <div class="prediction">Pronostic : Les deux équipes marquent</div>
-    </div>
-
-    <div class="card">
-      <div class="league">Premier League • 17h30</div>
-      <div class="match">Arsenal vs Liverpool</div>
-      <div class="prediction">Pronostic : Plus de 2.5 buts</div>
-    </div>
-
-    <div class="card">
-      <div class="league">Ligue 1 • 20h00</div>
-      <div class="match">PSG vs Marseille</div>
-      <div class="prediction">Pronostic : Victoire PSG</div>
-    </div>
+  <div class="container" id="matchs-container">
+    <p id="loading">Chargement des matchs du jour en cours...</p>
   </div>
 
-  <footer>
-    © 2026 Prédictions Pro - Jouez de manière responsable.
-  </footer>
+  <script>
+    // REMPLACEZ PAR VOTRE CLÉ GRATUITE OBTENUE SUR API-FOOTBALL.COM
+    const API_KEY = "METTEZ_VOTRE_CLE_API_ICI";
+
+    const container = document.getElementById("matchs-container");
+    const dateElement = document.getElementById("date-du-jour");
+
+    // Récupère la date d'aujourd'hui au format AAAA-MM-JJ
+    const aujourdhui = new Date().toISOString().split('T')[0];
+    dateElement.textContent = "Matchs et pronostics du " + aujourdhui;
+
+    async function chargerMatchs() {
+      if (API_KEY === "METTEZ_VOTRE_CLE_API_ICI") {
+        container.innerHTML = "<p style='text-align:center; color:#f87171;'>⚠️ Veuillez ajouter votre clé API gratuite dans le code pour activer l'automatisation.</p>";
+        return;
+      }
+
+      try {
+        const reponse = await fetch(`https://api-sports.io{aujourdhui}`, {
+          method: "GET",
+          headers: {
+            "x-apisports-key": API_KEY
+          }
+        });
+
+        const donnees = await reponse.json();
+        container.innerHTML = "";
+
+        if (!donnees.response || donnees.response.length === 0) {
+          container.innerHTML = "<p style='text-align:center;'>Aucun match programmé aujourd'hui.</p>";
+          return;
+        }
+
+        // Affiche les 20 premiers matchs du jour
+        donnees.response.slice(0, 20).forEach(item => {
+          const domicile = item.teams.home.name;
+          const exterieur = item.teams.away.name;
+          const ligue = item.league.name;
+          const heure = new Date(item.fixture.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+          // Génère un pronostic automatique simple
+          const pronosticsPossibles = ["Victoire " + domicile, "Double chance 1X", "+1.5 Buts", "Les 2 équipes marquent"];
+          const pronoAuto = pronosticsPossibles[(domicile.length + exterieur.length) % pronosticsPossibles.length];
+
+          const carte = document.createElement("div");
+          carte.className = "match-card";
+          carte.innerHTML = `
+            <div>
+              <div class="league">${ligue} • ${heure}</div>
+              <div class="teams">${domicile} vs ${exterieur}</div>
+            </div>
+            <div class="prediction">${pronoAuto}</div>
+          `;
+          container.appendChild(carte);
+        });
+
+      } catch (erreur) {
+        container.innerHTML = "<p style='text-align:center; color:#f87171;'>Erreur de chargement des matchs.</p>";
+      }
+    }
+
+    chargerMatchs();
+  </script>
 
 </body>
 </html>
-
