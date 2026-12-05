@@ -76,18 +76,24 @@
     dateElement.textContent = "Matchs et pronostics du " + dateAffichage;
 
     const ligues = [
-      { code: "fra.1", nom: "Ligue 1" },
       { code: "eng.1", nom: "Premier League" },
+      { code: "fra.1", nom: "Ligue 1" },
       { code: "esp.1", nom: "LaLiga" },
       { code: "ita.1", nom: "Serie A" },
       { code: "ger.1", nom: "Bundesliga" },
-      { code: "uefa.champions", nom: "Ligue des Champions" }
+      { code: "por.1", nom: "Liga Portugal" },
+      { code: "ned.1", nom: "Eredivisie" },
+      { code: "tur.1", nom: "Süper Lig" },
+      { code: "fra.2", nom: "Ligue 2" },
+      { code: "eng.2", nom: "Championship" },
+      { code: "uefa.champions", nom: "Ligue des Champions" },
+      { code: "uefa.europa", nom: "Ligue Europa" }
     ];
 
     async function chargerMatchs() {
       let tousLesMatchs = [];
 
-      for (const ligue of ligues) {
+      const requetes = ligues.map(async (ligue) => {
         try {
           const url = `https://espn.com{ligue.code}/scoreboard?dates=${dateApi}`;
           const reponse = await fetch(url);
@@ -96,21 +102,24 @@
           if (donnees.events && donnees.events.length > 0) {
             donnees.events.forEach(ev => {
               const comp = ev.competitions[0];
-              const domicile = comp.competitors.find(c => c.homeAway === "home").team.shortDisplayName;
-              const exterieur = comp.competitors.find(c => c.homeAway === "away").team.shortDisplayName;
+              const homeObj = comp.competitors.find(c => c.homeAway === "home");
+              const awayObj = comp.competitors.find(c => c.homeAway === "away");
+              const domicile = homeObj.team.shortDisplayName || homeObj.team.displayName;
+              const exterieur = awayObj.team.shortDisplayName || awayObj.team.displayName;
               const heure = new Date(ev.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-              tousLesMatchs.push({ ligue: ligue.nom, domicile, exterieur, heure });
+              tousLesMatchs.push({ ligue: ligue.nom, domicile, exterieur, heure, timestamp: new Date(ev.date).getTime() });
             });
           }
-        } catch (e) {
-          console.log("Ligue ignorée :", ligue.nom);
-        }
-      }
+        } catch (e) {}
+      });
+
+      await Promise.all(requetes);
+      tousLesMatchs.sort((a, b) => a.timestamp - b.timestamp);
 
       container.innerHTML = "";
 
       if (tousLesMatchs.length === 0) {
-        container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match dans les grands championnats aujourd'hui.</p>";
+        container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match programmé aujourd'hui.</p>";
         return;
       }
 
