@@ -1,4 +1,4 @@
-matchs
+name: Mise a jour automatique des matchs
 
 on:
   schedule:
@@ -18,7 +18,6 @@ jobs:
           cat << 'EOF' > fetch.py
           import urllib.request, json, datetime
 
-          date_api = datetime.datetime.utcnow().strftime("%Y%m%d")
           ligues = [
               ("eng.1", "Premier League"), ("fra.1", "Ligue 1"), ("esp.1", "LaLiga"),
               ("ita.1", "Serie A"), ("ger.1", "Bundesliga"), ("por.1", "Liga Portugal"),
@@ -29,7 +28,7 @@ jobs:
           matchs = []
           for code, nom in ligues:
               try:
-                  url = f"https://espn.com{code}/scoreboard?dates={date_api}"
+                  url = f"https://espn.com{code}/scoreboard"
                   req = urllib.request.urlopen(url, timeout=10)
                   data = json.loads(req.read().decode("utf-8"))
                   for ev in data.get("events", []):
