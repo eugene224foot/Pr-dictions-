@@ -1,4 +1,6 @@
-head>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Prédictions Foot – Pronostics du Jour</title>
@@ -69,4 +71,44 @@ head>
       try {
         const reponse = await fetch("matchs.json?t=" + Date.now());
         if (!reponse.ok) throw new Error("En attente du fichier");
-        const donnees = await
+        const donnees = await reponse.json();
+
+        dateElement.textContent = "Mis à jour : " + donnees.updated;
+        container.innerHTML = "";
+
+        if (!donnees.matchs || donnees.matchs.length === 0) {
+          container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match programmé pour aujourd'hui.</p>";
+          return;
+        }
+
+        donnees.matchs.forEach(match => {
+          const pronosticsPossibles = [
+            "Victoire " + match.domicile,
+            "Double chance 1X",
+            "+1.5 Buts",
+            "Les 2 équipes marquent"
+          ];
+          const pronoAuto = pronosticsPossibles[(match.domicile.length + match.exterieur.length) % pronosticsPossibles.length];
+
+          const carte = document.createElement("div");
+          carte.className = "match-card";
+          carte.innerHTML = `
+            <div>
+              <div class="league">${match.ligue}</div>
+              <div class="teams">${match.domicile} vs ${match.exterieur}</div>
+              <div class="score">${match.score}</div>
+            </div>
+            <div class="prediction">${pronoAuto}</div>
+          `;
+          container.appendChild(carte);
+        });
+      } catch (e) {
+        container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Mise à jour des matchs en cours, actualisez dans 1 minute.</p>";
+      }
+    }
+
+    chargerMatchs();
+  </script>
+
+</body>
+</html>
