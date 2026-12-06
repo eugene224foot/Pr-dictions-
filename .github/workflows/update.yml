@@ -13,54 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Telecharger les matchs via API-Football
-        run: |
-          cat << 'EOF' > fetch.py
-          import urllib.request, json, datetime
-
-          date_api = datetime.datetime.utcnow().strftime("%Y-%m-%d")
-          url = f"https://api-sports.io{date_api}"
-          req = urllib.request.Request(url, headers={
-              "x-apisports-key": "8b7a5fb1d97efcde2dc5e88a6c9adf14",
-              "User-Agent": "Mozilla/5.0"
-          })
-          res = urllib.request.urlopen(req, timeout=20)
-          data = json.loads(res.read().decode("utf-8"))
-
-          ligues_prioritaires = [39, 61, 140, 135, 78, 94, 88, 203, 62, 40, 2, 3, 848, 1, 6]
-          matchs = []
-          for item in data.get("response", []):
-              lid = item["league"]["id"]
-              if lid in ligues_prioritaires or len(matchs) < 40:
-                  h_name = item["teams"]["home"]["name"]
-                  a_name = item["teams"]["away"]["name"]
-                  ligue = f"{item['league']['country']} - {item['league']['name']}"
-                  statut = item["fixture"]["status"]["short"]
-                  heure = item["fixture"]["date"][11:16] + " UTC"
-                  if statut in ["NS", "TBD"]:
-                      score = heure
-                  else:
-                      gh = item["goals"]["home"] if item["goals"]["home"] is not None else 0
-                      ga = item["goals"]["away"] if item["goals"]["away"] is not None else 0
-                      score = f"{gh} - {ga} ({statut})"
-                  matchs.append({
-                      "ligue": ligue,
-                      "domicile": h_name,
-                      "exterieur": a_name,
-                      "score": score,
-                      "date": item["fixture"]["date"],
-                      "prio": 0 if lid in ligues_prioritaires else 1
-                  })
-
-          matchs.sort(key=lambda x: (x["prio"], x["date"]))
-          with open("matchs.json", "w", encoding="utf-8") as f:
-              json.dump({
-                  "updated": datetime.datetime.utcnow().strftime("%d/%m/%Y %H:%M UTC"),
-                  "matchs": matchs[:50]
-              }, f, ensure_ascii=False, indent=2)
-          EOF
-          python3 fetch.py
-          rm fetch.py
+      - name: Executer fetch.py
+        run: python3 fetch.py
       - name: Sauvegarder matchs.json
         run: |
           git config user.name "github-actions[bot]"
