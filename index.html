@@ -60,114 +60,51 @@
   </header>
 
   <div class="container" id="matchs-container">
-    <p id="loading">Recherche des matchs en cours...</p>
+    <p id="loading">Chargement des matchs...</p>
   </div>
 
   <script>
     const container = document.getElementById("matchs-container");
     const dateElement = document.getElementById("date-du-jour");
 
-    const maintenant = new Date();
-    const annee = maintenant.getFullYear();
-    const mois = String(maintenant.getMonth() + 1).padStart(2, '0');
-    const jour = String(maintenant.getDate()).padStart(2, '0');
-    const dateApi = `${annee}${mois}${jour}`;
-    const dateFr = `${jour}/${mois}/${annee}`;
-
-    dateElement.textContent = "Matchs et pronostics du " + dateFr;
-
-    const ligues = [
-      { code: "eng.1", nom: "Premier League" },
-      { code: "fra.1", nom: "Ligue 1" },
-      { code: "esp.1", nom: "LaLiga" },
-      { code: "ita.1", nom: "Serie A" },
-      { code: "ger.1", nom: "Bundesliga" },
-      { code: "por.1", nom: "Liga Portugal" },
-      { code: "ned.1", nom: "Eredivisie" },
-      { code: "tur.1", nom: "Süper Lig" },
-      { code: "bel.1", nom: "Pro League" },
-      { code: "sco.1", nom: "Premiership" },
-      { code: "eng.2", nom: "Championship" },
-      { code: "fra.2", nom: "Ligue 2" },
-      { code: "esp.2", nom: "LaLiga 2" },
-      { code: "ita.2", nom: "Serie B" },
-      { code: "ger.2", nom: "2. Bundesliga" },
-      { code: "uefa.champions", nom: "Ligue des Champions" },
-      { code: "uefa.europa", nom: "Ligue Europa" },
-      { code: "uefa.europa.conf", nom: "Conference League" },
-      { code: "fifa.world", nom: "Coupe du Monde" },
-      { code: "caf.nations", nom: "CAN" }
-    ];
-
     async function chargerMatchs() {
-      let tousLesMatchs = [];
-      let erreurs = [];
+      try {
+        const reponse = await fetch("matchs.json?t=" + Date.now());
+        if (!reponse.ok) throw new Error("En attente du fichier");
+        const donnees = await reponse.json();
 
-      const requetes = ligues.map(async (ligue) => {
-        try {
-          const url = `https://espn.com{ligue.code}/scoreboard?dates=${dateApi}`;
-          const reponse = await fetch(url);
-          if (!reponse.ok) throw new Error("HTTP " + reponse.status);
-          const donnees = await reponse.json();
+        dateElement.textContent = "Mis à jour : " + donnees.updated;
+        container.innerHTML = "";
 
-          if (donnees.events && donnees.events.length > 0) {
-            donnees.events.forEach(ev => {
-              const comp = ev.competitions[0];
-              const homeObj = comp.competitors.find(c => c.homeAway === "home");
-              const awayObj = comp.competitors.find(c => c.homeAway === "away");
-              const domicile = homeObj.team.shortDisplayName || homeObj.team.displayName;
-              const exterieur = awayObj.team.shortDisplayName || awayObj.team.displayName;
-              const statut = ev.status.type.shortDetail;
-              const scoreTexte = (ev.status.type.state !== "pre") ? `${homeObj.score} - ${awayObj.score} (${statut})` : statut;
-
-              tousLesMatchs.push({
-                ligue: ligue.nom,
-                domicile,
-                exterieur,
-                scoreTexte,
-                timestamp: new Date(ev.date).getTime()
-              });
-            });
-          }
-        } catch (e) {
-          erreurs.push(e.message);
+        if (!donnees.matchs || donnees.matchs.length === 0) {
+          container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Aucun match programmé pour aujourd'hui.</p>";
+          return;
         }
-      });
 
-      await Promise.all(requetes);
-      tousLesMatchs.sort((a, b) => a.timestamp - b.timestamp);
+        donnees.matchs.forEach(match => {
+          const pronosticsPossibles = [
+            "Victoire " + match.domicile,
+            "Double chance 1X",
+            "+1.5 Buts",
+            "Les 2 équipes marquent"
+          ];
+          const pronoAuto = pronosticsPossibles[(match.domicile.length + match.exterieur.length) % pronosticsPossibles.length];
 
-      container.innerHTML = "";
-
-      if (tousLesMatchs.length === 0) {
-        const infoErreur = erreurs.length > 0 ? `<br><small style="color:#f87171;">(${erreurs[0]})</small>` : "";
-        container.innerHTML = `<p style='text-align:center; color:#94a3b8;'>Aucun match trouvé sur ESPN pour le ${dateFr}.${infoErreur}</p>`;
-        return;
+          const carte = document.createElement("div");
+          carte.className = "match-card";
+          carte.innerHTML = `
+            <div>
+              <div class="league">${match.ligue}</div>
+              <div class="teams">${match.domicile} vs ${match.exterieur}</div>
+              <div class="score">${match.score}</div>
+            </div>
+            <div class="prediction">${pronoAuto}</div>
+          `;
+          container.appendChild(carte);
+        });
+      } catch (e) {
+        container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Mise à jour des matchs en cours, actualisez dans 1 minute.</p>";
       }
-
-      dateElement.textContent = `${tousLesMatchs.length} matchs du ${dateFr}`;
-
-      tousLesMatchs.forEach(match => {
-        const pronosticsPossibles = [
-          "Victoire " + match.domicile,
-          "Double chance 1X",
-          "+1.5 Buts",
-          "Les 2 équipes marquent"
-        ];
-        const pronoAuto = pronosticsPossibles[(match.domicile.length + match.exterieur.length) % pronosticsPossibles.length];
-
-        const carte = document.createElement("div");
-        carte.className = "match-card";
-        carte.innerHTML = `
-          <div>
-            <div class="league">${match.ligue}</div>
-            <div class="teams">${match.domicile} vs ${match.exterieur}</div>
-            <div class="score">${match.scoreTexte}</div>
-          </div>
-          <div class="prediction">${pronoAuto}</div>
-        `;
-        container.appendChild(carte);
-      });
     }
 
     chargerMatchs();
